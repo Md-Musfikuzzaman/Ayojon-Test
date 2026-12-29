@@ -1,0 +1,31 @@
+Method	Route	Auth	Request	Response	Member	Feature
+GET	/health	No	None	Status, database connected	Shared	Health
+POST	/api/auth/register	No	name, email, password, role	201 user, token	M1	F1
+POST	/api/auth/login	No	email, password	200 user, token	M1	F1
+POST	/api/auth/logout	Bearer	None	200 message	M1	F1
+PATCH	/api/auth/profile	Bearer	name, phone, bio, avatarUrl	200 user	M1	F1
+PATCH	/api/auth/password	Bearer	currentPassword, newPassword	200 message	M1	N1
+GET	/api/state	Bearer	None	200 users/events/bookings/saved	Shared	Carry-over
+POST	/api/state/saved/:id	Bearer	event id	200 saved	M2	F1
+DELETE	/api/state/saved/:id	Bearer	event id	200 saved	M2	F1
+GET	/api/events/:id	Bearer	event id	200 event	M3	F1
+POST	/api/events	Organizer	event fields	201 event	M3	F1
+PATCH	/api/events/:id	Owner	event fields	200 event	M3	F1
+PATCH	/api/events/:id/status	Owner	status	200 event	M3	F1
+POST	/api/bookings	Attendee	eventId, attendeeName, attendeeEmail	201 booking	M2	F2
+PATCH	/api/bookings/:id/cancel	Attendee owner	ticket id	200 booking	M2	F2
+POST	/api/bookings/check-in	Event owner	eventId, ticketId	200 outcome, reason	M1	F2
+PATCH	/api/bookings/:id/undo-check-in	Event owner	ticket id	200 booking	M1	N2
+GET	/api/bookings/:id/check-in-history	Event owner	ticket id	200 history list	M1	N2
+GET	/api/features/events/:id/waitlist	Attendee	event id	200 joined, position, total	M2	N1
+POST	/api/features/events/:id/waitlist	Attendee	event id	201 message	M2	N1
+DELETE	/api/features/events/:id/waitlist	Attendee	event id	200 message	M2	N1
+GET	/api/features/events/:id/reviews	Bearer	event id	200 review list	M2	N2
+PATCH	/api/features/events/:id/reviews	Checked-in attendee	rating, comment	200 message	M2	N2
+DELETE	/api/features/events/:id/reviews	Attendee	event id	200 message	M2	N2
+GET	/api/features/events/:id/announcements	Bearer	event id	200 announcement list	M3	N1
+POST	/api/features/events/:id/announcements	Event owner	message	201 announcement	M3	N1
+DELETE	/api/features/events/:id/announcements/:announcementId	Event owner	event, announcement ids	200 message	M3	N1
+GET	/api/features/tickets/:id/note	Event owner	ticket id	200 note	M3	N2
+PATCH	/api/features/tickets/:id/note	Event owner	note	200 message	M3	N2
+DELETE	/api/features/tickets/:id/note	Event owner	ticket id	200 message	M3	N2

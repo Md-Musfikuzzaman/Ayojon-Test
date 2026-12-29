@@ -1,0 +1,77 @@
+# Ayojon — Final Term Project (Group 2, Nexus Devs)
+
+Ayojon connects students with campus events and lets organizers manage bookings, attendance, and event updates.
+
+This is the final-term implementation built on the uploaded midterm frontend. React Native / Expo SDK 54 and the visual design remain. Mock application state has been replaced by a shared axios API client, Express routes and PostgreSQL. Read [RUN_AND_BONUS_GUIDE.md](docs/RUN_AND_BONUS_GUIDE.md) before running.
+
+## Quick start on Windows
+Prerequisites: Node.js 20.19.4 or later (22 LTS recommended), npm, PostgreSQL or Neon, VS Code, Expo Go compatible with SDK 54 (or EAS APK).
+
+1. Open pgAdmin and create a database called `ayojon`; alternatively create a Neon project.
+2. From this project root:
+   ```powershell
+   cd server
+   npm ci
+   Copy-Item .env.example .env
+   notepad .env
+   ```
+   Put your real PostgreSQL connection string into DATABASE_URL. Keep it in server/.env, never frontend.
+   ```powershell
+   npm run seed
+   npm start
+   ```
+3. Open a second terminal at the project root:
+   ```powershell
+   npm ci
+   Copy-Item .env.example .env
+   notepad .env
+   npx expo start --clear
+   ```
+   Set EXPO_PUBLIC_API_URL to the laptop IP (from ipconfig) or public HTTPS URL, without /api.
+4. Visit `http://localhost:3000/health`; expect JSON with database "connected". On a real phone, test the same path using the laptop IPv4 or your Render URL.
+
+## Demo accounts (demo data only)
+- Attendee: student@university.edu / password123
+- Organizer: organizer@university.edu / password123
+- Sports organizer: sports@university.edu / password123
+
+Do not use these credentials or fictional seed data for real users. Seed once on a fresh database. Do not run the API test script against a shared production database.
+
+## Final feature assignments and files
+| Member | Existing module | N1 | N2 |
+|---|---|---|---|
+| Abdul Quayum Mahi | Auth, profile, check-in | Change password | Check-in correction + audit history |
+| Md. Musfikuzzaman | Discovery, saved, booking, tickets | Waitlist join/leave/position | Event review / edit / delete |
+| Md Shohag Shahjahan | Organizer events and attendees | Announcements | Private attendee notes |
+
+### Source structure
+- `services/api.ts`: shared axios instance and API error messages.
+- `context/app-reducer.ts`: pure LOAD/LOGOUT reducer, no mock data.
+- `context/app-context.tsx`: API then dispatch, restore session via AsyncStorage.
+- `server/index.js`: Express entry, health, JSON errors.
+- `server/schema.sql`: PostgreSQL tables and constraints.
+- `server/seed.js`: initial fictional data in real PostgreSQL.
+- `server/routes/auth.js`, `checkin.js`: M1.
+- `server/routes/bookings.js`, `attendee-features.js`: M2.
+- `server/routes/events.js`, `organizer-features.js`: M3.
+- `server/routes/state.js`: shared snapshots and saved events.
+- `components/final/`: six feature sections, named after the feature.
+- `app/(organizer)/events/scan/[id].tsx`: actual CameraView, permission handling, manual fallback.
+- `docs/`: run, deployment, API docs and test details.
+
+## Verification
+```powershell
+npx tsc --noEmit
+npx expo lint
+npx expo export --platform android
+# With server running against a disposable seeded database:
+cd server
+npm test
+```
+The included API checks create and modify test records; use a disposable database. A JS bundle export is not an APK. Build, install and verify the EAS preview APK on a real phone before submitting.
+
+## Contribution evidence
+Use the existing public repo https://github.com/Md-Musfikuzzaman/MAD-Project-. Each member must independently understand, review and verify their assigned work, then use genuine feature branches, commits, PRs and reviews. Do not invent contribution counts or attribute generated work to someone who did not do it. Complete screenshots and actual deployment links in the report after testing; the template requires genuine evidence.
+
+## Demo deployment
+See docs/RUN_AND_BONUS_GUIDE.md. The bonus target is a Render free web service and Neon PostgreSQL. The APK must be configured with the actual public HTTPS API URL, and the server must respond with the laptop off.

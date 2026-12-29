@@ -1,0 +1,12 @@
+digraph G {
+ graph [rankdir=LR,bgcolor=white,pad=.2,nodesep=.35,ranksep=.45]
+ node [shape=box,style="rounded,filled",fontname="Arial",fontsize=15,margin=".20,.12",color="#5741A1"]
+ edge [fontname="Arial",fontsize=11,color="#5741A1",penwidth=1.8]
+ App [fillcolor="#EEEAFD",label="Expo mobile app\nReact Native + Expo Router\nuseReducer / useContext\naxios in services/api.ts"]
+ API [fillcolor="#D6EAF8",label="Express REST API\nAuth + role checks\nValidation + SQL queries\nRender (planned)"]
+ DB [shape=cylinder,style=filled,fillcolor="#DDF4DF",label="PostgreSQL\nUsers, events, bookings\nWaitlist, reviews, etc.\nNeon (planned)"]
+ App -> API [label="POST /waitlist\nBearer token"]
+ API -> DB [label="INSERT waitlist"]
+ DB -> API [label="Row / position"]
+ API -> App [label="JSON + status\nReload UI"]
+}
