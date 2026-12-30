@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Event locations</title>
+<link rel="stylesheet" href="/map-assets/leaflet.css">
+<style>html,body,#map{height:100%;width:100%;margin:0}body{font:14px system-ui,sans-serif;background:#f2f4f7}#map{background:#e9edf2}.leaflet-popup-content{overflow-wrap:anywhere}</style></head>
+<body><div id="map" role="region" aria-label="Map of matching event locations"></div>
+<script src="/map-assets/leaflet.js"></script>
+<script>
+(function(){
+ const map=L.map('map',{scrollWheelZoom:false}).setView([23.8103,90.4125],11);
+ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>'}).addTo(map);
+ let data={};try{data=JSON.parse(decodeURIComponent(location.hash.slice(1)));}catch{}
+ const valid=(p)=>p&&Number.isFinite(p.latitude)&&Number.isFinite(p.longitude)&&Math.abs(p.latitude)<=90&&Math.abs(p.longitude)<=180;
+ const points=(Array.isArray(data.points)?data.points:[]).filter(valid).slice(0,8);
+ const selected=valid(data.selected)?data.selected:null;
+ const bounds=[];
+ function add(p,chosen){
+   const text=document.createElement('span');text.textContent=String(p.name||'Event location').slice(0,400);
+   const marker=L.marker([p.latitude,p.longitude],{title:text.textContent,alt:text.textContent}).addTo(map).bindPopup(text);
+   if(chosen)marker.openPopup();
+   bounds.push([p.latitude,p.longitude]);
+ }
+ points.forEach(p=>{if(!selected||p.latitude!==selected.latitude||p.longitude!==selected.longitude)add(p,false)});
+ if(selected)add(selected,true);
+ if(bounds.length===1)map.setView(bounds[0],15);else if(bounds.length>1)map.fitBounds(bounds,{padding:[24,24],maxZoom:14});
+})();
+</script></body></html>

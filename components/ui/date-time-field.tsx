@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { Colors, FontSize, Radius } from "../../constants/theme";
 import Button from "./button";
-import FormField from "./form-field";
+import WebDateTimePanel from "./web-date-time-panel";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 function format(date: Date, mode: "date" | "time") {
@@ -41,8 +41,6 @@ export default function DateTimeField({ mode, value, onChange, error, minimumDat
       });
     } else { setDraft(selected); setOpen(true); }
   };
-  if (Platform.OS === "web") return <FormField label={label} icon={icon} value={value} onChangeText={onChange}
-    placeholder={mode === "date" ? "YYYY-MM-DD" : "HH:MM"} error={error} />;
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
@@ -52,12 +50,12 @@ export default function DateTimeField({ mode, value, onChange, error, minimumDat
         <Text style={{ color: value ? Colors.text : Colors.textLight, flex: 1 }}>{value || (mode === "date" ? "Select date" : "Select time")}</Text>
       </Pressable>
       {error ? <Text style={styles.error}>{error}</Text> : null}
-      {Platform.OS === "ios" && open ? <Modal visible transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+      {Platform.OS !== "android" && open ? <Modal visible transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <View style={styles.overlay}><View style={styles.dialog}>
           <Text style={styles.label}>{label}</Text>
-          <DateTimePicker value={draft} mode={mode} display={mode === "date" ? "inline" : "spinner"}
+          {Platform.OS === "web" ? <WebDateTimePanel mode={mode} value={draft} onChange={setDraft} minimumDate={minimumDate} /> : <DateTimePicker value={draft} mode={mode} display={mode === "date" ? "inline" : "spinner"}
             minimumDate={mode === "date" ? minimumDate : undefined} themeVariant="light"
-            onChange={(_, date) => { if (date) setDraft(date); }} />
+            onChange={(_, date) => { if (date) setDraft(date); }} /> }
           <View style={styles.row}>
             <Button title="Cancel" variant="secondary" style={{flex:1}} onPress={() => setOpen(false)} />
             <Button title="Done" style={{flex:1}} onPress={() => { onChange(format(draft, mode)); setOpen(false); }} />

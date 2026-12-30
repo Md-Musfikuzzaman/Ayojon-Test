@@ -1,7 +1,7 @@
 import * as Location from "expo-location";
-import { apiError } from "../../services/api";
+import api, { apiError } from "../../services/api";
 import { useEffect, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Colors, FontSize, Radius, Shadow } from "../../constants/theme";
 import { useApp } from "../../context/app-context";
@@ -15,6 +15,8 @@ import Button from "../ui/button";
 import ChipRow from "../ui/chip-row";
 import FormField from "../ui/form-field";
 import DateTimeField from "../ui/date-time-field";
+import PlaceMap from "../ui/place-map";
+import { Place } from "../ui/place-map-url";
 import Screen from "../ui/screen";
 import ScreenHeader from "../ui/screen-header";
 import { EventInfo } from "./event-info-form";
@@ -101,31 +103,49 @@ export default function ScheduleSeatsForm({
   const [saveStatus, setSaveStatus] = useState<EventStatus | null>(null);
 
   const [locating, setLocating] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [matches, setMatches] = useState<Place[]>([]);
   const [locationMessage, setLocationMessage] = useState("");
   const [permission, requestPermission] = Location.useForegroundPermissions();
-  const getLocation = async (searchAddress = false) => {
-    setLocating(true);
+  const selectedPlace: Place | undefined = formData.latitude != null && formData.longitude != null
+    ? { id: "selected", name: formData.location, latitude: formData.latitude, longitude: formData.longitude } : undefined;
+  const selectPlace = (place: Place) => {
+    setFormData(prev => ({...prev, location: place.name.slice(0,200), latitude:place.latitude, longitude:place.longitude}));
     setLocationMessage("");
+  };
+  const searchPlaces = async () => {
+    const query = formData.location.trim();
+    if(query.length<2||searching||locating)return;
+    setSearching(true);setLocationMessage("");setMatches([]);
+    try {
+      const {data}=await api.get<Place[]>("/places/search",{params:{q:query}});
+      setMatches(data);
+      if(!data.length)setLocationMessage("No matching places. Try a more specific name.");
+    } catch (error) {setLocationMessage(apiError(error));}
+    finally{setSearching(false);}
+  };
+  const getLocation = async () => {
+    setLocating(true);setLocationMessage("");setMatches([]);
     try {
       const granted = permission?.granted ? permission : await requestPermission();
       if (!granted.granted) { setLocationMessage("Location permission denied. You can still enter a location manually."); return; }
-      if (searchAddress) {
-        const results = await Location.geocodeAsync(formData.location.trim());
-        if (!results.length) { setLocationMessage("No coordinates found. Try a more specific address."); return; }
-        const { latitude, longitude } = results[0];
-        setFormData((prev) => ({ ...prev, latitude, longitude }));
-      } else {
-        const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-        const { latitude, longitude } = loc.coords;
-        let address = "";
+      const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      const {latitude,longitude}=loc.coords;
+      let address="";
+      if (Platform.OS !== "web") {
         try {
-          const [place] = await Location.reverseGeocodeAsync({ latitude, longitude });
-          if (place) address = [...new Set([place.street, place.district, place.city, place.country].filter(Boolean))].join(", ");
-        } catch { /* Coordinates still usable if address lookup is unavailable. */ }
-        setFormData((prev) => ({ ...prev, location: address.slice(0, 200) || `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`, latitude, longitude }));
+          const [place]=await Location.reverseGeocodeAsync({latitude,longitude});
+          if(place)address=[...new Set([place.name,place.street,place.district,place.city,place.region,place.country].filter(Boolean))].join(", ");
+        } catch { /* Fall back to the shared geocoding service. */ }
       }
-    } catch {
-      setLocationMessage("Could not get coordinates. Check GPS and internet, or enter the location manually.");
+      if(!address) {
+        const {data}=await api.get<Place>("/places/reverse",{params:{lat:latitude,lon:longitude}});
+        address=data.name;
+      }
+      if(!address)throw new Error("Your address could not be found. Enter the event location manually.");
+      selectPlace({id:"current",name:address,latitude,longitude});
+    } catch (error) {
+      setLocationMessage(apiError(error));
     } finally { setLocating(false); }
   };
   const originalDate = existing?.date;
@@ -174,7 +194,7 @@ export default function ScheduleSeatsForm({
         icon="document-outline"
         onPress={() => save("draft")}
         loading={saveStatus === "draft"}
-        disabled={isSaving || missingStep1 || locating}
+        disabled={isSaving || missingStep1 || locating || searching}
         style={styles.flex}
       />
       <Button
@@ -182,7 +202,7 @@ export default function ScheduleSeatsForm({
         icon="rocket-outline"
         onPress={() => save("published")}
         loading={saveStatus === "published"}
-        disabled={isSaving || missingStep1 || locating}
+        disabled={isSaving || missingStep1 || locating || searching}
         style={styles.flex}
       />
     </View>
@@ -192,7 +212,7 @@ export default function ScheduleSeatsForm({
       icon="checkmark"
       onPress={() => save(existing.status)}
       loading={isSaving}
-      disabled={missingStep1 || locating}
+      disabled={missingStep1 || locating || searching}
     />
   );
 
@@ -253,32 +273,29 @@ export default function ScheduleSeatsForm({
       />
 
       <Text style={styles.label}>Location</Text>
-      <Text style={{ color: Colors.textMuted, marginBottom: 8 }}>Choose the event location, not a private address. Published coordinates are visible to attendees.</Text>
-      <ChipRow
-        options={LOCATIONS.map((l) => ({
-          value: l,
-          label: l,
-          icon: l === "Online" ? ("globe-outline" as const) : ("location-outline" as const),
-        }))}
-        selected={formData.location}
-        onSelect={(value) => { if (locating) return; setFormData((prev) => ({ ...prev, location: value, latitude: null, longitude: null })); setLocationMessage(""); }}
-      />
-
-      <FormField label="Location / address" icon="location-outline" value={formData.location}
-        onChangeText={(value) => { setFormData((prev) => ({ ...prev, location: value, latitude: null, longitude: null })); setLocationMessage(""); }}
-        onBlur={() => markTouched("location")} placeholder="Enter any location" editable={!locating} error={getFieldError("location")} />
+      <ChipRow options={LOCATIONS.map(l=>({value:l,label:l,icon:l==="Online"?("globe-outline" as const):("location-outline" as const)}))}
+        selected={formData.location} onSelect={value=>{if(locating||searching)return;setFormData(prev=>({...prev,location:value,latitude:null,longitude:null}));setMatches([]);setLocationMessage("");}} />
+      <FormField label="Search location" icon="location-outline" value={formData.location}
+        onChangeText={value=>{setFormData(prev=>({...prev,location:value,latitude:null,longitude:null}));setMatches([]);setLocationMessage("");}}
+        onSubmitEditing={()=>void searchPlaces()} returnKeyType="search" onBlur={()=>markTouched("location")}
+        placeholder="e.g. Mirpur, Dhaka" editable={!locating&&!searching} error={getFieldError("location")} />
       <View style={styles.row}>
-        <Button title="Use GPS" icon="locate-outline" variant="secondary" size="sm" style={styles.flex}
-          loading={locating} disabled={isSaving} onPress={() => void getLocation()} />
-        <Button title="Find address" icon="search-outline" variant="secondary" size="sm" style={styles.flex}
-          disabled={locating || isSaving || !formData.location.trim() || formData.location === "Online"} onPress={() => void getLocation(true)} />
+        <Button title="Search" icon="search-outline" variant="secondary" size="sm" style={styles.flex}
+          loading={searching} disabled={locating||isSaving||formData.location.trim().length<2||formData.location==="Online"} onPress={()=>void searchPlaces()}/>
+        <Button title="Current location" icon="locate-outline" variant="secondary" size="sm" style={styles.flex}
+          loading={locating} disabled={searching||isSaving} onPress={()=>void getLocation()}/>
       </View>
-      {formData.latitude != null && formData.longitude != null ? <View style={{ marginVertical: 12 }}>
-        <Text style={styles.label}>Latitude: {formData.latitude.toFixed(6)}</Text>
-        <Text style={styles.label}>Longitude: {formData.longitude.toFixed(6)}</Text>
-        <Button title="Clear coordinates" size="sm" variant="secondary" disabled={locating} onPress={() => setFormData(prev => ({ ...prev, latitude: null, longitude: null }))} />
-      </View> : null}
-      {locationMessage ? <Text style={{ color: Colors.danger, marginVertical: 8 }}>{locationMessage}</Text> : <View style={{ height: 12 }} />}
+      {locationMessage?<Text style={{color:Colors.danger,marginVertical:8}}>{locationMessage}</Text>:null}
+      {formData.location!=="Online"?<PlaceMap points={matches} selected={selectedPlace}/>:null}
+      {matches.length>0?<View style={{marginTop:12}}>
+        <Text style={styles.label}>Matching locations</Text>
+        {matches.map(place=><Pressable key={place.id} accessibilityRole="button" accessibilityLabel={place.name}
+          onPress={()=>selectPlace(place)} style={{flexDirection:"row",alignItems:"center",gap:8,padding:12,borderWidth:1,borderColor:selectedPlace?.latitude===place.latitude&&selectedPlace?.longitude===place.longitude?Colors.primary:Colors.border,borderRadius:Radius.md,marginBottom:6,backgroundColor:Colors.surface}}>
+          <Ionicons name="location-outline" size={20} color={Colors.primary}/><Text style={{flex:1,color:Colors.text}}>{place.name}</Text>
+        </Pressable>)}
+      </View>:null}
+      {selectedPlace?<Text style={{color:Colors.text,marginBottom:12}}>Selected location: {selectedPlace.name}</Text>:null}
+      <Text style={{color:Colors.textMuted,marginBottom:12}}>Map and place data © OpenStreetMap contributors. Choose the event location, not a private address.</Text>
       <FormField
         label="Seat limit"
         icon="people-outline"
