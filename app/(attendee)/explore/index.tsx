@@ -38,10 +38,6 @@ const CATEGORY_OPTIONS = [
   { value: "All" as CategoryFilter, label: "All", icon: "apps-outline" as const },
   ...CATEGORIES.map((c) => ({ value: c as CategoryFilter, label: c, icon: CATEGORY_ICONS[c] })),
 ];
-const LOCATION_OPTIONS = [
-  { value: "All" as LocationFilter, label: "All locations" },
-  ...LOCATIONS.map((l) => ({ value: l as LocationFilter, label: l })),
-];
 const DATE_OPTIONS = (Object.keys(DATE_FILTER_LABELS) as DateFilter[]).map(
   (d) => ({ value: d, label: DATE_FILTER_LABELS[d] })
 );
@@ -59,6 +55,8 @@ export default function ExploreScreen() {
 
   const isLoading = useServerLoading(reloadKey);
 
+  const locationOptions = [{ value: "All", label: "All locations" },
+    ...[...new Set([...LOCATIONS, ...state.events.filter(e => e.status !== "draft").map(e => e.location)])].filter(l => l !== "All").map(l => ({ value: l, label: l }))];
   const search = query.trim().toLowerCase();
   const filteredEvents = state.events
     .filter((e) => e.status !== "draft") // drafts are never public
@@ -67,7 +65,7 @@ export default function ExploreScreen() {
         search.length === 0 ||
         e.title.toLowerCase().includes(search) ||
         e.organizerName.toLowerCase().includes(search) ||
-        e.venue.toLowerCase().includes(search)
+        e.venue.toLowerCase().includes(search) || e.location.toLowerCase().includes(search)
     )
     .filter((e) => category === "All" || e.category === category)
     .filter((e) => location === "All" || e.location === location)
@@ -163,7 +161,7 @@ export default function ExploreScreen() {
           <Text style={styles.filterLabel}>Date</Text>
           <ChipRow options={DATE_OPTIONS} selected={dateFilter} onSelect={setDateFilter} />
           <Text style={styles.filterLabel}>Location</Text>
-          <ChipRow options={LOCATION_OPTIONS} selected={location} onSelect={setLocation} />
+          <ChipRow options={locationOptions} selected={location} onSelect={setLocation} />
         </View>
       ) : null}
 

@@ -6,6 +6,7 @@ const db = require('./db');
 const { auth } = require('./helpers');
 const app = express();
 app.use(cors());
+app.use('/api/media', require('./routes/media'));
 app.use(express.json({limit:'100kb'}));
 app.get('/', (req,res)=>res.json({message:'Ayojon REST API',health:'/health'}));
 app.get('/health', async (req,res)=> {

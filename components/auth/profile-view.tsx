@@ -11,6 +11,7 @@ import { User } from "../../types/models";
 import { countActiveBookings } from "../../utils/event-helpers";
 import { validateName } from "../../utils/validation";
 import Avatar from "../ui/avatar";
+import DevicePhotoPicker from "../ui/device-photo-picker";
 import Banner from "../ui/banner";
 import Button from "../ui/button";
 import Card from "../ui/card";
@@ -79,6 +80,7 @@ export default function ProfileView() {
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [serverError, setServerError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
   const [showLogout, setShowLogout] = useState(false);
 
@@ -218,6 +220,7 @@ export default function ProfileView() {
           <Text style={styles.sectionTitle}>Edit profile</Text>
 
           <Text style={styles.fieldLabel}>Profile photo</Text>
+          <DevicePhotoPicker avatar disabled={isSaving || photoBusy} onBusyChange={setPhotoBusy} onChange={(url) => updateField("avatarUrl", url)} />
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -286,7 +289,7 @@ export default function ProfileView() {
               title="Cancel"
               variant="secondary"
               onPress={() => setIsEditing(false)}
-              disabled={isSaving}
+              disabled={isSaving || photoBusy}
               style={styles.flex}
             />
             <Button
@@ -294,6 +297,7 @@ export default function ProfileView() {
               icon="checkmark"
               onPress={handleSave}
               loading={isSaving}
+              disabled={photoBusy}
               style={styles.flex}
             />
           </View>

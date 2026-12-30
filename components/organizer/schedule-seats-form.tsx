@@ -1,3 +1,4 @@
+import * as Location from "expo-location";
 import { apiError } from "../../services/api";
 import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -13,6 +14,7 @@ import BannerImage from "../ui/banner-image";
 import Button from "../ui/button";
 import ChipRow from "../ui/chip-row";
 import FormField from "../ui/form-field";
+import DateTimeField from "../ui/date-time-field";
 import Screen from "../ui/screen";
 import ScreenHeader from "../ui/screen-header";
 import { EventInfo } from "./event-info-form";
@@ -23,6 +25,8 @@ interface ScheduleForm {
   time: string;
   venue: string;
   location: EventLocation;
+  latitude: number | null;
+  longitude: number | null;
   seatLimit: string; // kept as text while typing
 }
 
@@ -30,6 +34,7 @@ interface ScheduleErrors {
   date?: string;
   time?: string;
   venue?: string;
+  location?: string;
   seatLimit?: string;
 }
 
@@ -51,6 +56,8 @@ function validateSchedule(
   if (timeError) errors.time = timeError;
   if (data.venue.trim().length === 0) errors.venue = "Venue is required.";
 
+  if (!data.location.trim()) errors.location = "Location is required.";
+  else if (data.location.trim().length > 200) errors.location = "Use a shorter location name.";
   const seats = data.seatLimit.trim();
   if (seats.length === 0) {
     errors.seatLimit = "Seat limit is required.";
@@ -83,6 +90,8 @@ export default function ScheduleSeatsForm({
     time: existing?.time ?? "",
     venue: existing?.venue ?? "",
     location: existing?.location ?? "AIUB Campus",
+    latitude: existing?.latitude ?? null,
+    longitude: existing?.longitude ?? null,
     seatLimit: existing ? String(existing.seatLimit) : "",
   });
   const [errors, setErrors] = useState<ScheduleErrors>({});
@@ -91,6 +100,34 @@ export default function ScheduleSeatsForm({
   const [serverError,setServerError]=useState("");
   const [saveStatus, setSaveStatus] = useState<EventStatus | null>(null);
 
+  const [locating, setLocating] = useState(false);
+  const [locationMessage, setLocationMessage] = useState("");
+  const [permission, requestPermission] = Location.useForegroundPermissions();
+  const getLocation = async (searchAddress = false) => {
+    setLocating(true);
+    setLocationMessage("");
+    try {
+      const granted = permission?.granted ? permission : await requestPermission();
+      if (!granted.granted) { setLocationMessage("Location permission denied. You can still enter a location manually."); return; }
+      if (searchAddress) {
+        const results = await Location.geocodeAsync(formData.location.trim());
+        if (!results.length) { setLocationMessage("No coordinates found. Try a more specific address."); return; }
+        const { latitude, longitude } = results[0];
+        setFormData((prev) => ({ ...prev, latitude, longitude }));
+      } else {
+        const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+        const { latitude, longitude } = loc.coords;
+        let address = "";
+        try {
+          const [place] = await Location.reverseGeocodeAsync({ latitude, longitude });
+          if (place) address = [...new Set([place.street, place.district, place.city, place.country].filter(Boolean))].join(", ");
+        } catch { /* Coordinates still usable if address lookup is unavailable. */ }
+        setFormData((prev) => ({ ...prev, location: address.slice(0, 200) || `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`, latitude, longitude }));
+      }
+    } catch {
+      setLocationMessage("Could not get coordinates. Check GPS and internet, or enter the location manually.");
+    } finally { setLocating(false); }
+  };
   const originalDate = existing?.date;
 
   useEffect(() => {
@@ -116,7 +153,7 @@ export default function ScheduleSeatsForm({
       id:existing?.id ?? "",title:info.title,category:info.category,banner:info.banner,
       description:info.description,organizerId:currentUser.id,organizerName:info.organizerName,
       date:formData.date.trim(),time:formData.time.trim(),venue:formData.venue.trim(),
-      location:formData.location,seatLimit:Number(formData.seatLimit),status
+      location:formData.location.trim(),latitude:formData.latitude,longitude:formData.longitude,seatLimit:Number(formData.seatLimit),status
     };
     try {const saved=await saveEvent(event,!!existing);onSaved(saved);}
     catch(err){setServerError(apiError(err));}
@@ -137,7 +174,7 @@ export default function ScheduleSeatsForm({
         icon="document-outline"
         onPress={() => save("draft")}
         loading={saveStatus === "draft"}
-        disabled={isSaving || missingStep1}
+        disabled={isSaving || missingStep1 || locating}
         style={styles.flex}
       />
       <Button
@@ -145,7 +182,7 @@ export default function ScheduleSeatsForm({
         icon="rocket-outline"
         onPress={() => save("published")}
         loading={saveStatus === "published"}
-        disabled={isSaving || missingStep1}
+        disabled={isSaving || missingStep1 || locating}
         style={styles.flex}
       />
     </View>
@@ -155,7 +192,7 @@ export default function ScheduleSeatsForm({
       icon="checkmark"
       onPress={() => save(existing.status)}
       loading={isSaving}
-      disabled={missingStep1}
+      disabled={missingStep1 || locating}
     />
   );
 
@@ -195,28 +232,13 @@ export default function ScheduleSeatsForm({
 
       <View style={styles.row}>
         <View style={styles.flex}>
-          <FormField
-            label="Date"
-            icon="calendar-outline"
-            value={formData.date}
-            onChangeText={(text) => updateField("date", text)}
-            onBlur={() => markTouched("date")}
-            placeholder="2026-11-12"
-            keyboardType="numbers-and-punctuation"
-            error={getFieldError("date")}
-          />
+          <DateTimeField mode="date" value={formData.date}
+            minimumDate={existing ? undefined : new Date(new Date().setHours(0,0,0,0))}
+            onChange={(value) => { updateField("date", value); markTouched("date"); }} error={getFieldError("date")} />
         </View>
         <View style={styles.flex}>
-          <FormField
-            label="Start time"
-            icon="time-outline"
-            value={formData.time}
-            onChangeText={(text) => updateField("time", text)}
-            onBlur={() => markTouched("time")}
-            placeholder="10:00"
-            keyboardType="numbers-and-punctuation"
-            error={getFieldError("time")}
-          />
+          <DateTimeField mode="time" value={formData.time}
+            onChange={(value) => { updateField("time", value); markTouched("time"); }} error={getFieldError("time")} />
         </View>
       </View>
 
@@ -231,6 +253,7 @@ export default function ScheduleSeatsForm({
       />
 
       <Text style={styles.label}>Location</Text>
+      <Text style={{ color: Colors.textMuted, marginBottom: 8 }}>Choose the event location, not a private address. Published coordinates are visible to attendees.</Text>
       <ChipRow
         options={LOCATIONS.map((l) => ({
           value: l,
@@ -238,9 +261,24 @@ export default function ScheduleSeatsForm({
           icon: l === "Online" ? ("globe-outline" as const) : ("location-outline" as const),
         }))}
         selected={formData.location}
-        onSelect={(value) => updateField("location", value)}
+        onSelect={(value) => { if (locating) return; setFormData((prev) => ({ ...prev, location: value, latitude: null, longitude: null })); setLocationMessage(""); }}
       />
 
+      <FormField label="Location / address" icon="location-outline" value={formData.location}
+        onChangeText={(value) => { setFormData((prev) => ({ ...prev, location: value, latitude: null, longitude: null })); setLocationMessage(""); }}
+        onBlur={() => markTouched("location")} placeholder="Enter any location" editable={!locating} error={getFieldError("location")} />
+      <View style={styles.row}>
+        <Button title="Use GPS" icon="locate-outline" variant="secondary" size="sm" style={styles.flex}
+          loading={locating} disabled={isSaving} onPress={() => void getLocation()} />
+        <Button title="Find address" icon="search-outline" variant="secondary" size="sm" style={styles.flex}
+          disabled={locating || isSaving || !formData.location.trim() || formData.location === "Online"} onPress={() => void getLocation(true)} />
+      </View>
+      {formData.latitude != null && formData.longitude != null ? <View style={{ marginVertical: 12 }}>
+        <Text style={styles.label}>Latitude: {formData.latitude.toFixed(6)}</Text>
+        <Text style={styles.label}>Longitude: {formData.longitude.toFixed(6)}</Text>
+        <Button title="Clear coordinates" size="sm" variant="secondary" disabled={locating} onPress={() => setFormData(prev => ({ ...prev, latitude: null, longitude: null }))} />
+      </View> : null}
+      {locationMessage ? <Text style={{ color: Colors.danger, marginVertical: 8 }}>{locationMessage}</Text> : <View style={{ height: 12 }} />}
       <FormField
         label="Seat limit"
         icon="people-outline"

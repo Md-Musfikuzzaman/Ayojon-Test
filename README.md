@@ -75,3 +75,13 @@ Use the existing public repo https://github.com/Md-Musfikuzzaman/MAD-Project-. E
 
 ## Demo deployment
 See docs/RUN_AND_BONUS_GUIDE.md. The bonus target is a Render free web service and Neon PostgreSQL. The APK must be configured with the actual public HTTPS API URL, and the server must respond with the laptop off.
+
+## Device API update
+- Profile (both account roles): Camera and phone Gallery, with existing preset avatars and initials retained.
+- Event create/edit: Camera and Gallery for custom banners; existing presets and URLs retained. Photos are converted to small JPEGs and uploaded to `POST /api/media`. Neon stores the bytes in the new media table; the app stores generated image URLs. Photos are accessible by their random image URLs to display across devices.
+- Event schedule: native calendar and spinner time picker on Android; iOS calendar/wheel; web falls back to text inputs. Saved formats remain YYYY-MM-DD and HH:MM.
+- Event location: choose existing presets, type any address, or use GPS / Find address. Uses Lecture 07's foreground permission, high-accuracy GPS, reverse geocoding and optional forward geocoding. Latitude and longitude are optional and displayed before saving and in attendee event details. No background tracking.
+
+**Existing deployment:** Push the updated server code to the GitHub repo used by Render and resume/redeploy it first. On startup `schema.sql` creates the media table and adds nullable GPS columns without deleting existing rows. Do not reseed or replace the Neon database. Check /health after deploy. Install updated frontend dependencies with `npm ci`, keep the existing EAS project and preview EXPO_PUBLIC_API_URL, then run `npx eas-cli@latest build --platform android --profile preview` and install the new APK. Old APK will not contain these native features. Uploaded photos consume database storage and can remain if a form is canceled; there is no automatic photo cleanup yet.
+
+**Physical device tests:** Select camera/gallery in both profile roles, save/reopen; create and edit event with custom image, calendar/time wheel, custom address and GPS; verify the image and coordinates appear on a second phone. Try denying permission or disabling GPS, and cancel each picker. Test using mobile data with the PC off. Do not publish your private home coordinates.

@@ -49,3 +49,11 @@ CREATE TABLE IF NOT EXISTS attendee_notes (
   ticket_id TEXT PRIMARY KEY REFERENCES bookings(id), note TEXT NOT NULL,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Safe migrations: existing Neon data is preserved.
+CREATE TABLE IF NOT EXISTS media (
+  id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id),
+  image BYTEA NOT NULL
+);
+ALTER TABLE events ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION;

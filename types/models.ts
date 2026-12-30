@@ -20,7 +20,7 @@ export type EventCategory =
   | "Concert"
   | "Community";
 
-export type EventLocation = "AIUB Campus" | "Banani" | "Dhanmondi" | "Online";
+export type EventLocation = string;
 
 // draft     → only the organizer can see it
 // published → visible in Explore, registration open
@@ -41,6 +41,8 @@ export interface AppEvent {
   time: string; // "HH:MM" (24-hour)
   venue: string;
   location: EventLocation;
+  latitude?: number | null;
+  longitude?: number | null;
   seatLimit: number;
   status: EventStatus;
 }

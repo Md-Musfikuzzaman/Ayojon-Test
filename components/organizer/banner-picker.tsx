@@ -6,6 +6,7 @@ import { EventCategory } from "../../types/models";
 import { isImageLink, sortPresetsFor } from "../../utils/images";
 import { validateImageLink } from "../../utils/validation";
 import BannerImage from "../ui/banner-image";
+import DevicePhotoPicker from "../ui/device-photo-picker";
 import Button from "../ui/button";
 import FormField from "../ui/form-field";
 
@@ -16,11 +17,12 @@ interface BannerPickerProps {
   category: EventCategory | "";
   onChange: (banner: string) => void;
   error?: string;
+  onBusyChange: (busy: boolean) => void;
 }
 
 // Lets the organizer pick the event's banner from the built-in gallery
 // or paste an image link (shown with <Image source={{ uri }}> like Week 2).
-export default function BannerPicker({ value, category, onChange, error }: BannerPickerProps) {
+export default function BannerPicker({ value, category, onChange, error, onBusyChange }: BannerPickerProps) {
   const [mode, setMode] = useState<Mode>(isImageLink(value) ? "link" : "gallery");
   const [linkText, setLinkText] = useState(isImageLink(value) ? value : "");
   const [linkError, setLinkError] = useState<string | undefined>(undefined);
@@ -75,7 +77,8 @@ export default function BannerPicker({ value, category, onChange, error }: Banne
         </Text>
       ) : null}
 
-      {/* Gallery / Image link switch */}
+      <DevicePhotoPicker onBusyChange={onBusyChange} onChange={(url) => { setLoadFailed(false); onChange(url); }} />
+      {/* Presets / Image link switch */}
       <View style={styles.segment}>
         {(["gallery", "link"] as Mode[]).map((m) => (
           <Pressable
@@ -91,7 +94,7 @@ export default function BannerPicker({ value, category, onChange, error }: Banne
               color={mode === m ? Colors.primary : Colors.textMuted}
             />
             <Text style={[styles.segmentText, mode === m && styles.segmentTextActive]}>
-              {m === "gallery" ? "Gallery" : "Image link"}
+              {m === "gallery" ? "Presets" : "Image link"}
             </Text>
           </Pressable>
         ))}

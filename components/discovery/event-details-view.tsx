@@ -200,6 +200,9 @@ export default function EventDetailsView({
           <InfoRow icon="calendar-outline" title="Date & time" text={formatLongDate(event)} />
           <View style={styles.divider} />
           <InfoRow icon="location-outline" title={event.location} text={event.venue} />
+          {event.latitude != null && event.longitude != null ? (
+            <InfoRow icon="locate-outline" title="GPS coordinates" text={`${event.latitude.toFixed(6)}, ${event.longitude.toFixed(6)}`} />
+          ) : null}
           <View style={styles.divider} />
           <View style={styles.infoRow}>
             <View style={styles.infoIcon}>

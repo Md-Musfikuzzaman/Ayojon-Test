@@ -70,6 +70,7 @@ export default function EventInfoForm({
   const [errors, setErrors] = useState<EventInfoErrors>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [submitAttempted, setSubmitAttempted] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
 
   useEffect(() => {
     setErrors(validateInfo(formData));
@@ -109,6 +110,7 @@ export default function EventInfoForm({
           title="Next: Schedule & seats"
           icon="arrow-forward"
           onPress={handleNext}
+          disabled={photoBusy}
         />
       }
     >
@@ -153,6 +155,7 @@ export default function EventInfoForm({
       <View style={styles.spacer} />
 
       <BannerPicker
+        onBusyChange={setPhotoBusy}
         value={formData.banner}
         category={formData.category}
         onChange={(banner) => {
